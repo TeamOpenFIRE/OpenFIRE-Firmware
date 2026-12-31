@@ -254,6 +254,13 @@ void rp2040pwmIrq(void)
     FW_Common::irPosUpdateTick = 1;
 }
 
+static void HandleRunHotkeys()
+{
+    if(FW_Common::gunMode == FW_Const::GunMode_Run &&
+       FW_Common::buttons.pressedReleased == FW_Const::AnalogOutputToggleBtnMask)
+        FW_Common::buttons.analogOutput = !FW_Common::buttons.analogOutput;
+}
+
 
 #ifdef DUAL_CORE
 // Second core setup
@@ -271,6 +278,7 @@ void loop1()
     while(FW_Common::gunMode == FW_Const::GunMode_Run) {
         // All buttons' outputs except for the trigger are processed here.
         FW_Common::buttons.Poll(0);
+        HandleRunHotkeys();
 
         #ifdef USES_TEMP
             if(OF_Prefs::pins[OF_Const::tempPin] > -1)
@@ -722,6 +730,7 @@ void ExecRunMode()
         #endif // USES_TEMP
 
         FW_Common::buttons.Poll(0);
+        HandleRunHotkeys();
 
         // For processing the trigger specifically.
         // (FW_Common::buttons.debounced is a binary variable intended to be read 1 bit at a time,

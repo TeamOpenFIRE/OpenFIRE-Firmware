@@ -65,6 +65,8 @@ The averaging modes are subtle but do reduce the motion jitter a bit without add
 - Alt Pedal: Mouse button 5/Side Button 2/Forward
 - C + Start: Esc key
 
+While running, press Select + A together to toggle between absolute-mouse and analog gamepad output. This hotkey does not work in pause mode.
+
 Pause mode can be entered by either pressing C + Select by default, pressing the *Home Button* if used in current pin layout, or *holding the trigger plus the A Button with **no IR points in sight*** if hold-to-pause is enabled - pointing the gun towards the ground is recommended here.
 
 #### Default Buttons in Pause mode (Hotkey)
