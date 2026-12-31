@@ -931,19 +931,68 @@ void SetModeWaitNoButtons(const FW_Const::GunMode_e &newMode, const unsigned lon
     FW_Common::SetMode(newMode);
 }
 
+static unsigned long triggerOutputLastChange = 0;
+static bool triggerOutputActive = false;
+static bool triggerOutputOffscreen = false;
+
+static void TriggerOutputPress()
+{
+    const LightgunButtons::Desc_t &trigger = LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger];
+    if(FW_Common::buttons.analogOutput)
+        Gamepad16.press(trigger.reportCode3);
+    else if(triggerOutputOffscreen) {
+        switch(trigger.reportType2) {
+            case LightgunButtons::ReportType_Mouse:   AbsMouse5.press(trigger.reportCode2); break;
+            case LightgunButtons::ReportType_Keyboard: Keyboard.press(trigger.reportCode2); break;
+            case LightgunButtons::ReportType_Gamepad: Gamepad16.press(trigger.reportCode2); break;
+            default: break;
+        }
+    } else {
+        switch(trigger.reportType) {
+            case LightgunButtons::ReportType_Mouse:   AbsMouse5.press(trigger.reportCode); break;
+            case LightgunButtons::ReportType_Keyboard: Keyboard.press(trigger.reportCode); break;
+            case LightgunButtons::ReportType_Gamepad: Gamepad16.press(trigger.reportCode); break;
+            default: break;
+        }
+    }
+
+    FW_Common::triggerPressedOffscreen = triggerOutputOffscreen;
+    triggerOutputActive = true;
+}
+
+static void TriggerOutputRelease()
+{
+    const LightgunButtons::Desc_t &trigger = LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger];
+    if(FW_Common::buttons.analogOutput)
+        Gamepad16.release(trigger.reportCode3);
+    else if(triggerOutputOffscreen) {
+        switch(trigger.reportType2) {
+            case LightgunButtons::ReportType_Mouse:   AbsMouse5.release(trigger.reportCode2); break;
+            case LightgunButtons::ReportType_Keyboard: Keyboard.release(trigger.reportCode2); break;
+            case LightgunButtons::ReportType_Gamepad: Gamepad16.release(trigger.reportCode2); break;
+            default: break;
+        }
+    } else {
+        switch(trigger.reportType) {
+            case LightgunButtons::ReportType_Mouse:   AbsMouse5.release(trigger.reportCode); break;
+            case LightgunButtons::ReportType_Keyboard: Keyboard.release(trigger.reportCode); break;
+            case LightgunButtons::ReportType_Gamepad: Gamepad16.release(trigger.reportCode); break;
+            default: break;
+        }
+    }
+
+    FW_Common::triggerPressedOffscreen = false;
+    triggerOutputActive = false;
+}
+
 // Handles events when trigger is pulled/held
 void TriggerFire()
 {
     if(!FW_Common::buttons.offScreen) {
         if(!OF_FFB::triggerHeld) {
-            if(FW_Common::buttons.analogOutput) // this should only ever be gamepad outputs
-                Gamepad16.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode3);
-            else switch(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportType) {
-                case LightgunButtons::ReportType_Mouse:   AbsMouse5.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                case LightgunButtons::ReportType_Keyboard: Keyboard.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                case LightgunButtons::ReportType_Gamepad: Gamepad16.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                default: break;
-            }
+            triggerOutputOffscreen = false;
+            TriggerOutputPress();
+            triggerOutputLastChange = millis();
         }
 
         if(!OF_Serial::serialMode && 
@@ -954,46 +1003,39 @@ void TriggerFire()
     } else {  
         // If we are in offscreen button mode (and aren't dragging a shot offscreen)
         if(!OF_FFB::triggerHeld) {
-            if(FW_Common::buttons.analogOutput) // always uses the same button
-                Gamepad16.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode3);
-            else switch(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportType2) {
-                case LightgunButtons::ReportType_Mouse:   AbsMouse5.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                case LightgunButtons::ReportType_Keyboard: Keyboard.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                case LightgunButtons::ReportType_Gamepad: Gamepad16.press(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                default: break;
-            }
-
-            FW_Common::triggerPressedOffscreen = true;
+            triggerOutputOffscreen = true;
+            TriggerOutputPress();
+            triggerOutputLastChange = millis();
         }
 
         if(!OF_Serial::serialMode) OF_FFB::FFBOffScreen();
     }
+
+    if(OF_Prefs::toggles[OF_Const::autofire]) {
+        const unsigned long now = millis();
+        const unsigned long interval = triggerOutputActive
+            ? OF_Prefs::settings[OF_Const::solenoidOnLength]
+            : OF_Prefs::settings[OF_Const::solenoidOffLength];
+        if(now - triggerOutputLastChange >= interval) {
+            if(triggerOutputActive)
+                TriggerOutputRelease();
+            else
+                TriggerOutputPress();
+            triggerOutputLastChange = now;
+        }
+    } else if(!triggerOutputActive) {
+        TriggerOutputPress();
+        triggerOutputLastChange = millis();
+    }
+
     OF_FFB::triggerHeld = true;
 }
 
 // Handles events when trigger is released
 void TriggerNotFire()
 {
-    if(OF_FFB::triggerHeld) {
-        if(FW_Common::buttons.analogOutput)
-            Gamepad16.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode3);
-        else if(FW_Common::triggerPressedOffscreen) {
-            switch(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportType2) {
-                case LightgunButtons::ReportType_Mouse:   AbsMouse5.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                case LightgunButtons::ReportType_Keyboard: Keyboard.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                case LightgunButtons::ReportType_Gamepad: Gamepad16.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode2); break;
-                default: break;
-            }
-            FW_Common::triggerPressedOffscreen = false;
-        } else {
-            switch(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportType) {
-                case LightgunButtons::ReportType_Mouse:   AbsMouse5.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                case LightgunButtons::ReportType_Keyboard: Keyboard.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                case LightgunButtons::ReportType_Gamepad: Gamepad16.release(LightgunButtons::ButtonDesc[FW_Const::BtnIdx_Trigger].reportCode); break;
-                default: break;
-            }
-        }
-    }
+    if(OF_FFB::triggerHeld && triggerOutputActive)
+        TriggerOutputRelease();
 
     OF_FFB::triggerHeld = false;
 
