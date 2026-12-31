@@ -115,6 +115,9 @@ public:
     // button combo to save preferences to non-volatile memory
     static inline constexpr uint32_t SaveBtnMask = BtnMask_Start | BtnMask_Select;
 
+    // button combo to toggle analog output mode
+    static inline constexpr uint32_t AnalogOutputToggleBtnMask = BtnMask_Select | BtnMask_A;
+
     // button combo to increase IR sensitivity
     static inline constexpr uint32_t IRSensitivityUpBtnMask = BtnMask_B | BtnMask_Up;
 
